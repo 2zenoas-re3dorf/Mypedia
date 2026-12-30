@@ -16,9 +16,9 @@ main,section{padding:12px 14px}.shelf{display:grid;grid-template-columns:repeat(
 .item{background:var(--paper);padding:13px 14px;margin-bottom:9px;border-radius:12px;border:1px solid var(--line);display:flex;justify-content:space-between;align-items:center;user-select:none;-webkit-user-select:none;touch-action:pan-y}
 .item.pressing{border-color:var(--danger);background:#fdecec}.item b{font-size:17px}.sub{font-size:12px;color:var(--muted);margin-left:6px}
 .badge{font-size:11px;background:var(--accent-bg);color:var(--accent);padding:2px 8px;border-radius:99px;font-weight:600}
-.subchips{display:flex;gap:6px;overflow-x:auto;padding:2px 0 10px;scrollbar-width:none}.subchips::-webkit-scrollbar{display:none}
-.chip{white-space:nowrap;padding:5px 11px;border-radius:99px;border:1px solid var(--line);background:var(--paper);color:var(--muted);font-size:12px}
-.chip.on{background:var(--accent);color:#fff;border-color:var(--accent);font-weight:700}
+.folders{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-bottom:10px}
+.folder{background:var(--accent-bg);color:var(--accent);border:1px solid var(--line);border-radius:10px;padding:10px 12px;text-align:left;font-weight:700;display:flex;justify-content:space-between;align-items:center;font-size:13px}
+.folder.on{background:var(--accent);color:#fff}
 #view,#menuView,#listView{display:none}#vTitle{margin:0;font-size:27px;line-height:1.3;font-weight:700;padding-bottom:10px;border-bottom:2px solid var(--accent);color:var(--accent)}
 #view .body{white-space:pre-wrap;line-height:1.82;margin-top:14px;background:var(--paper);padding:15px;border-radius:12px;border:1px solid var(--line)}
 .backlinks,.panel{margin-top:14px;background:var(--paper);padding:14px;border-radius:12px;border:1px solid var(--line)}
@@ -34,12 +34,12 @@ nav.bnav button{border:none;border-radius:0;padding:12px 6px;font-size:14px;font
 .btn-danger{color:var(--danger);border-color:#e5b2b2;background:#fdecec}.btn-primary{background:var(--accent);color:#fff;border-color:var(--accent);font-weight:700}.hint{font-size:12px;color:var(--muted);line-height:1.6}
 </style></head><body>
 <header id="topBar">
-  <div class="row"><span style="width:52px"></span><div class="title-c" id="hdrTitle">辞書</div><select id="sort" onchange="draw()"><option value="kana">五十音順</option><option value="upd">更新順</option><option value="new">作成順</option><option value="title">見出し順</option></select></div>
-  <div class="row" style="margin-top:8px"><input id="q" placeholder="見出し・読み・本文を検索..." oninput="draw()"></div>
+  <div class="row"><span style="width:52px"></span><div class="title-c" id="hdrTitle">辞書</div><select id="sort" onchange="draw()"><option value="kana">五十音順</option><option value="cat">サブ階層順</option><option value="upd">更新順</option><option value="new">作成順</option><option value="title">見出し順</option></select></div>
+  <div class="row" style="margin-top:8px"><input id="q" placeholder="見出し・読み・カテゴリ・本文を検索..." oninput="onSearchInput()"></div>
   <div class="metaBar"><span id="lastSave">保存: --</span><span id="lastExp">書出: --</span><span>長押しで確認削除</span></div>
 </header>
 <main id="shelfView"><div class="shelf" id="shelf"></div></main>
-<section id="listView"><div class="row" style="margin-bottom:8px"><button onclick="goShelf()">← 本棚</button><b id="listTitle" style="flex:1"></b><span class="sub" id="cnt">0件</span></div><div class="subchips" id="subChips"></div><div id="list"></div></section>
+<section id="listView"><div class="row" style="margin-bottom:8px"><button id="backBtn" onclick="goShelf()">← 本棚</button><b id="listTitle" style="flex:1"></b><span class="sub" id="cnt">0件</span></div><div id="subChips"></div><div id="list"></div></section>
 <section id="menuView">
   <div class="panel"><h3>バックアップ（JSON）</h3><div class="row"><button class="btn-primary" style="flex:1" onclick="exp()">日付付きで書出</button><button style="flex:1" onclick="impF.click()">読込（マージ）</button><input id="impF" type="file" accept=".json" hidden onchange="imp(this)"></div><p class="hint" style="margin:8px 0 0">ID単位で合体するため、既存データを壊さず取り込めます。</p></div>
   <div class="panel"><h3>最近削除した項目 (<span id="trashCnt">0</span>)</h3><div id="trashList" class="hint">削除した項目はありません</div></div>
@@ -48,18 +48,18 @@ nav.bnav button{border:none;border-radius:0;padding:12px 6px;font-size:14px;font
 <button class="fab" id="fab" onclick="openD()">＋</button>
 <nav class="bnav"><button id="navDict" class="on" onclick="goShelf()">辞書</button><button id="navMenu" onclick="goMenu()">メニュー</button></nav>
 <div id="toast"><span id="toastMsg"></span><button onclick="undoDelete()">元に戻す</button></div>
-<div id="dlg" onclick="if(event.target==this)closeD()"><div><input id="fid" type="hidden"><input id="ft" placeholder="見出し語"><input id="fr" placeholder="読み（ひらがな）"><input id="fc" list="catList" placeholder="辞書/サブ階層（例: IT/DB）"><datalist id="catList"></datalist><textarea id="fb" rows="6" placeholder="説明・メモ（[[見出し]]でリンク）"></textarea><div class="row" style="justify-content:flex-end"><button class="btn-danger" onclick="delFromDlg()" id="delB" style="margin-right:auto">削除</button><button onclick="closeD()">中止</button><button class="btn-primary" onclick="save()">保存</button></div></div></div>
+<div id="dlg" onclick="if(event.target==this)closeD()"><div><input id="fid" type="hidden"><input id="ft" placeholder="見出し語"><input id="fr" placeholder="読み（ひらがな）"><input id="fc" list="catList" placeholder="辞書/フォルダ（例: IT/DB）"><datalist id="catList"></datalist><textarea id="fb" rows="6" placeholder="説明・メモ（[[見出し]]でリンク）"></textarea><div class="row" style="justify-content:flex-end"><button class="btn-danger" onclick="delFromDlg()" id="delB" style="margin-right:auto">削除</button><button onclick="closeD()">中止</button><button class="btn-primary" onclick="save()">保存</button></div></div></div>
 <script>
 const K='mypedia_v1', MK='mypedia_meta_v1', TK='mypedia_trash_v1';
 let db=JSON.parse(localStorage.getItem(K)||'[]'), meta=JSON.parse(localStorage.getItem(MK)||'{}'), trash=JSON.parse(localStorage.getItem(TK)||'[]');
 let book='__ALL__', subFilter='__ALL__', mode='shelf', returnMode='shelf', curId=null, hist=[], toastTimer=null, pressTimer=null, longFired=false;
-const $=id=>document.getElementById(id), esc=s=>(s||'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])), pad2=n=>String(n).padStart(2,'0');
+const $=id=>document.getElementById(id), esc=s=>String(s||'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])), pad2=n=>String(n).padStart(2,'0');
 function ymd(d=new Date()){return `${d.getFullYear()}${pad2(d.getMonth()+1)}${pad2(d.getDate())}`}
 function fmtDt(iso){if(!iso)return'--';const d=new Date(iso);if(isNaN(d))return'--';return `${d.getFullYear()}/${pad2(d.getMonth()+1)}/${pad2(d.getDate())} ${pad2(d.getHours())}:${pad2(d.getMinutes())}`}
 function drawMeta(){$('lastSave').textContent=`保存: ${fmtDt(meta.savedAt)}`;$('lastExp').textContent=`書出: ${fmtDt(meta.exportedAt)}`}
 function saveMeta(){localStorage.setItem(MK,JSON.stringify(meta))}function saveTrash(){localStorage.setItem(TK,JSON.stringify(trash.slice(0,20)))}
 function sync(markSave=true){localStorage.setItem(K,JSON.stringify(db));if(markSave){meta.savedAt=new Date().toISOString();saveMeta()}drawMeta()}
-const splitCat=c=>(c||'未分類').split('/').map(s=>s.trim()).filter(Boolean), topBook=c=>splitCat(c)[0]||'未分類', subBook=c=>splitCat(c).slice(1).join(' / ');
+const splitCat=c=>String(c||'未分類').split('/').map(s=>s.trim()).filter(Boolean), topBook=c=>splitCat(c)[0]||'未分類', subBook=c=>splitCat(c).slice(1).join(' / ');
 function books(){return[...new Set(db.map(x=>topBook(x.c)))].sort((a,b)=>a.localeCompare(b,'ja'))}
 function setMode(m){
   mode=m; $('shelfView').style.display=m==='shelf'?'block':'none'; $('listView').style.display=m==='list'?'block':'none'; $('menuView').style.display=m==='menu'?'block':'none'; $('view').style.display=m==='view'?'block':'none';
@@ -67,35 +67,61 @@ function setMode(m){
   $('navDict').classList.toggle('on',m==='shelf'||m==='list'||m==='view'); $('navMenu').classList.toggle('on',m==='menu'); $('hdrTitle').textContent=m==='menu'?'メニュー':'辞書';
   if(m==='menu')drawTrash(); draw();
 }
-function goShelf(){hist=[];setMode('shelf')}function openBook(k){book=k;subFilter='__ALL__';hist=[];setMode('list')}function setSub(s){subFilter=s;draw()}function goMenu(){hist=[];setMode('menu')}
-function sortEntries(arr){const s=$('sort').value;return [...arr].sort((a,b)=>s==='upd'?(b.u||b.n||0)-(a.u||a.n||0):s==='new'?(b.n||b.u||0)-(a.n||a.u||0):s==='title'?a.t.localeCompare(b.t,'ja'):(a.r||a.t).localeCompare(b.r||b.t,'ja'))}
+function goShelf(){$('q').value='';book='__ALL__';subFilter='__ALL__';hist=[];setMode('shelf')}
+function openBook(k){$('q').value='';book=k;subFilter='__ALL__';hist=[];setMode('list')}
+function setSub(s){subFilter=s;draw()}
+function goMenu(){$('q').value='';hist=[];setMode('menu')}
+function onSearchInput(){
+  const q=$('q').value.trim().toLowerCase();
+  if(!q){if(mode==='list'&&book==='__ALL__')return goShelf();return draw()}
+  if(mode!=='list')returnMode=mode;
+  mode='list';
+  $('shelfView').style.display='none';$('listView').style.display='block';$('menuView').style.display='none';$('view').style.display='none';
+  draw();
+}
+function sortEntries(arr){const s=$('sort').value;return [...arr].sort((a,b)=>s==='cat'?String(a.c||'').localeCompare(String(b.c||''),'ja')||String(a.r||a.t).localeCompare(String(b.r||b.t),'ja'):s==='upd'?(b.u||b.n||0)-(a.u||a.n||0):s==='new'?(b.n||b.u||0)-(a.n||a.u||0):s==='title'?String(a.t).localeCompare(String(b.t),'ja'):String(a.r||a.t).localeCompare(String(b.r||b.t),'ja'))}
+function matchQuery(x,q){const hay=`${x.t||''} ${x.r||''} ${x.c||''} ${x.b||''}`.toLowerCase();return q.split(/\s+/).every(tok=>hay.includes(tok))}
 function draw(){
-  drawMeta(); const bs=books(), fullCats=[...new Set(db.map(x=>(x.c||'未分類').trim()))].sort((a,b)=>a.localeCompare(b,'ja'));
+  drawMeta(); const bs=books(), fullCats=[...new Set(db.map(x=>String(x.c||'未分類').trim()))].sort((a,b)=>a.localeCompare(b,'ja'));
   $('catList').innerHTML=fullCats.map(b=>`<option value="${esc(b)}">`).join(''); const q=$('q').value.trim().toLowerCase();
+  if(q){
+    $('backBtn').onclick=()=>{$('q').value='';setMode(returnMode==='view'?'shelf':returnMode)};
+    $('listTitle').textContent=`検索: ${$('q').value.trim()}`;
+    $('subChips').className='';$('subChips').innerHTML='';
+    renderList(sortEntries(db.filter(x=>matchQuery(x,q))),true);
+    return;
+  }
   if(mode==='shelf'){
-    if(q)return openSearchList(q);
     const cards=[['__ALL__','すべて',db.length,true],...bs.map(b=>[b,b,db.filter(x=>topBook(x.c)===b).length,false])];
     $('shelf').innerHTML=cards.map(([k,lbl,n,isAll])=>`<div class="book ${isAll?'all':''}" data-k="${esc(k)}" onclick="openBook(this.dataset.k)"><span class="book-cnt">${n}件</span><div class="book-name">${esc(lbl)}</div></div>`).join('');
     return;
   }
   if(mode==='list'){
-    $('listTitle').textContent=book==='__ALL__'?'すべて':book; const base=db.filter(x=>book==='__ALL__'||topBook(x.c)===book);
-    const subs=[...new Set(base.map(x=>subBook(x.c)).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'ja'));
-    if(subFilter!=='__ALL__'&&!subs.includes(subFilter))subFilter='__ALL__';
-    $('subChips').innerHTML=subs.length?[['__ALL__','すべて'],...subs.map(s=>[s,s])].map(([v,lbl])=>`<button class="chip ${subFilter===v?'on':''}" data-s="${esc(v)}" onclick="setSub(this.dataset.s)">${esc(lbl)}</button>`).join(''):'';
-    renderList(sortEntries(base.filter(x=>{const sb=subBook(x.c);return(subFilter==='__ALL__'||sb===subFilter)&&(!q||(x.t+(x.r||'')+(x.c||'')+(x.b||'')).toLowerCase().includes(q))})));
+    $('backBtn').onclick=goShelf;
+    const isAll=book==='__ALL__', base=db.filter(x=>isAll||topBook(x.c)===book);
+    const directSubs=[...new Set(base.map(x=>splitCat(x.c)[1]).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'ja'));
+    const curSub=subFilter==='__ALL__'?'':subFilter;
+    $('listTitle').textContent=isAll?'すべて':(curSub?`${book} / ${curSub}`:book);
+    if(!isAll&&directSubs.length){
+      $('subChips').className='folders';
+      $('subChips').innerHTML=[`<button class="folder ${!curSub?'on':''}" onclick="setSub('__ALL__')"><span>📄 直下</span><span>${base.filter(x=>!splitCat(x.c)[1]).length}</span></button>`,...directSubs.map(s=>`<button class="folder ${curSub===s?'on':''}" data-s="${esc(s)}" onclick="setSub(this.dataset.s)"><span>📁 ${esc(s)}</span><span>${base.filter(x=>splitCat(x.c)[1]===s).length}</span></button>`)].join('');
+    }else{$('subChips').className='';$('subChips').innerHTML=''}
+    const filtered=base.filter(x=>{const parts=splitCat(x.c);return(isAll||!directSubs.length)?true:(curSub?parts[1]===curSub:!parts[1])});
+    renderList(sortEntries(filtered),false);
   }
 }
-function openSearchList(q){mode='list';$('subChips').innerHTML='';$('shelfView').style.display='none';$('listView').style.display='block';$('menuView').style.display='none';$('listTitle').textContent=`検索: ${q}`;renderList(sortEntries(db.filter(x=>(x.t+(x.r||'')+(x.c||'')+(x.b||'')).toLowerCase().includes(q))))}
-function renderList(arr){$('cnt').textContent=`${arr.length}件`;$('list').innerHTML=arr.map(x=>`<div class="item" data-id="${x.id}" onpointerdown="startPress(this,'${x.id}')" onpointerup="endPress(this,'${x.id}')" onpointercancel="cancelPress(this)" onpointerleave="cancelPress(this)" onpointermove="movePress(this)"><div><b>${esc(x.t)}</b><span class="sub">${esc(x.r)}</span></div><span class="badge">${esc(subBook(x.c)||topBook(x.c))}</span></div>`).join('')||'<p class="sub" style="text-align:center;padding:28px">項目がありません</p>'}
+function renderList(arr,showFullCat){
+  $('cnt').textContent=`${arr.length}件`;
+  $('list').innerHTML=arr.map(x=>{const badge=showFullCat?(x.c||'未分類'):(subBook(x.c)||topBook(x.c));return`<div class="item" data-id="${x.id}" onpointerdown="startPress(this,'${x.id}')" onpointerup="endPress(this,'${x.id}')" onpointercancel="cancelPress(this)" onpointerleave="cancelPress(this)" onpointermove="movePress(this)"><div><b>${esc(x.t)}</b><span class="sub">${esc(x.r)}</span></div><span class="badge">${esc(badge)}</span></div>`}).join('')||'<p class="sub" style="text-align:center;padding:28px">項目がありません</p>';
+}
 function startPress(el,id){longFired=false;el.dataset.sx=event.clientX;el.dataset.sy=event.clientY;clearTimeout(pressTimer);el.classList.add('pressing');pressTimer=setTimeout(()=>{longFired=true;el.classList.remove('pressing');const item=db.find(x=>x.id===id);if(item&&confirm(`「${item.t}」を削除しますか？`))removeEntry(id)},600)}
 function movePress(el){if(Math.hypot(event.clientX-(+el.dataset.sx||0),event.clientY-(+el.dataset.sy||0))>12)cancelPress(el)}
 function cancelPress(el){clearTimeout(pressTimer);el.classList.remove('pressing')}function endPress(el,id){const wasLong=longFired;cancelPress(el);if(!wasLong)openView(id)}
-function renderWiki(text,curBook){if(!text)return'（本文なし）';return text.split(/(\[\[[^\[\]]+\]\])/).map(p=>{const m=p.match(/^\[\[([^\[\]]+)\]\]$/);if(!m)return esc(p);const w=m[1].trim();const hit=db.find(i=>i.t===w&&topBook(i.c)===topBook(curBook))||db.find(i=>i.t===w);return hit?`<button class="wlink" onclick="jumpView('${hit.id}')">${esc(w)}</button>`:`<button class="wlink miss" data-t="${esc(w)}" data-b="${esc(curBook)}" onclick="openNewWithTitle(this.dataset.t,this.dataset.b)">${esc(w)}？</button>`}).join('')}
-function renderBacklinks(entry){const re=new RegExp(`\\[\\[\\s*${entry.t.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')}\\s*\\]\\]`);const refs=sortEntries(db.filter(x=>x.id!==entry.id&&re.test(x.b||'')));$('vBack').innerHTML=`<h3>被リンク (${refs.length})</h3>`+(refs.length?`<div class="bl-list">${refs.map(x=>`<button class="bl-chip" onclick="jumpView('${x.id}')">${esc(x.t)}<span class="sub">${esc(x.c||'未分類')}</span></button>`).join('')}</div>`:`<span class="sub">この項目を参照している記事はありません</span>`)}
+function renderWiki(text,curBook){if(!text)return'（本文なし）';return String(text).split(/(\[\[[^\[\]]+\]\])/).map(p=>{const m=p.match(/^\[\[([^\[\]]+)\]\]$/);if(!m)return esc(p);const w=m[1].trim();const hit=db.find(i=>i.t===w&&topBook(i.c)===topBook(curBook))||db.find(i=>i.t===w);return hit?`<button class="wlink" onclick="jumpView('${hit.id}')">${esc(w)}</button>`:`<button class="wlink miss" data-t="${esc(w)}" data-b="${esc(curBook)}" onclick="openNewWithTitle(this.dataset.t,this.dataset.b)">${esc(w)}？</button>`}).join('')}
+function renderBacklinks(entry){const re=new RegExp(`\\[\\[\\s*${String(entry.t).replace(/[.*+?^${}()|[\]\\]/g,'\\$&')}\\s*\\]\\]`);const refs=sortEntries(db.filter(x=>x.id!==entry.id&&re.test(String(x.b||''))));$('vBack').innerHTML=`<h3>被リンク (${refs.length})</h3>`+(refs.length?`<div class="bl-list">${refs.map(x=>`<button class="bl-chip" onclick="jumpView('${x.id}')">${esc(x.t)}<span class="sub">${esc(x.c||'未分類')}</span></button>`).join('')}</div>`:`<span class="sub">この項目を参照している記事はありません</span>`)}
 function syncHistBtn(){$('histB').style.display=hist.length?'inline-block':'none';$('histB').textContent=`← 履歴 (${hist.length})`}
 function openView(id,pushFrom){const x=db.find(i=>i.id===id);if(!x)return;if(!pushFrom&&mode!=='view')returnMode=mode;if(pushFrom)hist.push(pushFrom);curId=id;const b=x.c||'未分類';$('vTitle').textContent=x.t;$('vMeta').textContent=`辞書: ${b}${x.r?' / 読み: '+x.r:''}`;$('vBody').innerHTML=renderWiki(x.b,b);renderBacklinks(x);syncHistBtn();setMode('view');scrollTo(0,0)}
-function jumpView(id){if(id!==curId)openView(id,curId)}function goHist(){const prev=hist.pop();if(prev)openView(prev,null)}function backFromView(){curId=null;hist=[];setMode(returnMode==='view'?'list':returnMode)}
+function jumpView(id){if(id!==curId)openView(id,curId)}function goHist(){const prev=hist.pop();if(!prev)return;openView(prev,null)}function backFromView(){curId=null;hist=[];setMode(returnMode==='view'?'shelf':returnMode)}
 function showToast(msg){$('toastMsg').textContent=msg;$('toast').style.display='flex';clearTimeout(toastTimer);toastTimer=setTimeout(()=>{$('toast').style.display='none'},6000)}
 function removeEntry(id){const idx=db.findIndex(x=>x.id===id);if(idx<0)return;const [removed]=db.splice(idx,1);trash.unshift({...removed,deletedAt:Date.now()});saveTrash();hist=hist.filter(h=>h!==id);sync(true);if(mode==='menu')drawTrash();if(curId===id)backFromView();else draw();showToast(`「${removed.t}」を削除しました`)}
 function undoDelete(){const item=trash.shift();if(!item)return;const {deletedAt,...clean}=item;if(!db.some(x=>x.id===clean.id))db.push(clean);saveTrash();sync(true);$('toast').style.display='none';if(mode==='menu')drawTrash();draw()}
