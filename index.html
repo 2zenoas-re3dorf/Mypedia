@@ -41,14 +41,15 @@ nav.bnav button{border:none;border-radius:0;padding:12px 6px;font-size:14px;font
 <main id="shelfView"><div class="shelf" id="shelf"></div></main>
 <section id="listView"><div class="row" style="margin-bottom:8px"><button id="backBtn" onclick="goShelf()">← 本棚</button><b id="listTitle" style="flex:1"></b><span class="sub" id="cnt">0件</span></div><div id="subChips"></div><div id="list"></div></section>
 <section id="menuView">
-  <div class="panel"><h3>バックアップ（JSON）</h3><div class="row"><button class="btn-primary" style="flex:1" onclick="exp()">日付付きで書出</button><button style="flex:1" onclick="impF.click()">読込（マージ）</button><input id="impF" type="file" accept=".json" hidden onchange="imp(this)"></div><p class="hint" style="margin:8px 0 0">ID単位で合体するため、既存データを壊さず取り込めます。</p></div>
+  <div class="panel"><h3>あとで調べる</h3><button style="width:100%" onclick="openBook('__TODO__')">意味が未記入の言葉 (<span id="todoCnt">0</span>件)</button><p class="hint" style="margin:8px 0 0">見出し語だけで保存すると、ここに並びます。</p></div>
+  <div class="panel"><h3>バックアップ（JSON）</h3><div class="row"><button class="btn-primary" style="flex:1" onclick="exp()">日付付きで書出</button><button style="flex:1" onclick="impF.click()">読込（マージ）</button><input id="impF" type="file" accept=".json" hidden onchange="imp(this)"></div><p class="hint" style="margin:8px 0 0">ID単位で合体します。同じ項目は、更新日時が新しい方を残します。</p></div>
   <div class="panel"><h3>最近削除した項目 (<span id="trashCnt">0</span>)</h3><div id="trashList" class="hint">削除した項目はありません</div></div>
 </section>
 <section id="view"><div class="row" style="margin-bottom:10px"><button id="histB" onclick="goHist()" style="display:none">← 履歴</button><button onclick="backFromView()">戻る</button><span style="flex:1"></span><button onclick="openD(curId)">編集</button></div><h2 id="vTitle"></h2><div id="vMeta" class="sub" style="margin:8px 0 0"></div><div id="vBody" class="body"></div><div id="vBack" class="backlinks"></div></section>
 <button class="fab" id="fab" onclick="openD()">＋</button>
 <nav class="bnav"><button id="navDict" class="on" onclick="goShelf()">辞書</button><button id="navMenu" onclick="goMenu()">メニュー</button></nav>
 <div id="toast"><span id="toastMsg"></span><button onclick="undoDelete()">元に戻す</button></div>
-<div id="dlg" onclick="if(event.target==this)closeD()"><div><input id="fid" type="hidden"><input id="ft" placeholder="見出し語"><input id="fr" placeholder="読み（ひらがな）"><input id="fc" list="catList" placeholder="辞書/フォルダ（例: IT/DB）"><datalist id="catList"></datalist><textarea id="fb" rows="6" placeholder="説明・メモ（[[見出し]]でリンク）"></textarea><div class="row" style="justify-content:flex-end"><button class="btn-danger" onclick="delFromDlg()" id="delB" style="margin-right:auto">削除</button><button onclick="closeD()">中止</button><button class="btn-primary" onclick="save()">保存</button></div></div></div>
+<div id="dlg" onclick="if(event.target==this)tryCloseD()"><div><input id="fid" type="hidden"><input id="ft" placeholder="見出し語"><input id="fr" placeholder="読み（ひらがな）"><input id="fc" list="catList" placeholder="辞書/フォルダ（例: IT/DB）"><datalist id="catList"></datalist><input id="fs" placeholder="出典（本の題名・ページ、URLなど）"><textarea id="fb" rows="6" placeholder="説明・メモ（[[見出し]]でリンク）"></textarea><div class="row" style="justify-content:flex-end"><button class="btn-danger" onclick="delFromDlg()" id="delB" style="margin-right:auto">削除</button><button onclick="tryCloseD()">中止</button><button class="btn-primary" onclick="save()">保存</button></div></div></div>
 <script>
 const K='mypedia_v1', MK='mypedia_meta_v1', TK='mypedia_trash_v1';
 let db=JSON.parse(localStorage.getItem(K)||'[]'), meta=JSON.parse(localStorage.getItem(MK)||'{}'), trash=JSON.parse(localStorage.getItem(TK)||'[]');
@@ -67,6 +68,7 @@ function setMode(m){
   $('navDict').classList.toggle('on',m==='shelf'||m==='list'||m==='view'); $('navMenu').classList.toggle('on',m==='menu'); $('hdrTitle').textContent=m==='menu'?'メニュー':'辞書';
   if(m==='menu')drawTrash(); draw();
 }
+const isTodo=x=>!String(x.b||'').trim();
 function goShelf(){$('q').value='';book='__ALL__';subFilter='__ALL__';hist=[];setMode('shelf')}
 function openBook(k){$('q').value='';book=k;subFilter='__ALL__';hist=[];setMode('list')}
 function setSub(s){subFilter=s;draw()}
@@ -80,10 +82,11 @@ function onSearchInput(){
   draw();
 }
 function sortEntries(arr){const s=$('sort').value;return [...arr].sort((a,b)=>s==='cat'?String(a.c||'').localeCompare(String(b.c||''),'ja')||String(a.r||a.t).localeCompare(String(b.r||b.t),'ja'):s==='upd'?(b.u||b.n||0)-(a.u||a.n||0):s==='new'?(b.n||b.u||0)-(a.n||a.u||0):s==='title'?String(a.t).localeCompare(String(b.t),'ja'):String(a.r||a.t).localeCompare(String(b.r||b.t),'ja'))}
-function matchQuery(x,q){const hay=`${x.t||''} ${x.r||''} ${x.c||''} ${x.b||''}`.toLowerCase();return q.split(/\s+/).every(tok=>hay.includes(tok))}
+function matchQuery(x,q){const hay=`${x.t||''} ${x.r||''} ${x.c||''} ${x.s||''} ${x.b||''}`.toLowerCase();return q.split(/\s+/).every(tok=>hay.includes(tok))}
 function draw(){
-  drawMeta(); const bs=books(), fullCats=[...new Set(db.map(x=>String(x.c||'未分類').trim()))].sort((a,b)=>a.localeCompare(b,'ja'));
+  drawMeta(); $('todoCnt').textContent=db.filter(isTodo).length; const bs=books(), fullCats=[...new Set(db.map(x=>String(x.c||'未分類').trim()))].sort((a,b)=>a.localeCompare(b,'ja'));
   $('catList').innerHTML=fullCats.map(b=>`<option value="${esc(b)}">`).join(''); const q=$('q').value.trim().toLowerCase();
+  $('backBtn').textContent='← 本棚';
   if(q){
     $('backBtn').onclick=()=>{$('q').value='';setMode(returnMode==='view'?'shelf':returnMode)};
     $('listTitle').textContent=`検索: ${$('q').value.trim()}`;
@@ -97,6 +100,12 @@ function draw(){
     return;
   }
   if(mode==='list'){
+    if(book==='__TODO__'){
+      $('backBtn').textContent='← メニュー';$('backBtn').onclick=goMenu;$('listTitle').textContent='あとで調べる';
+      $('subChips').className='';$('subChips').innerHTML='';
+      renderList(sortEntries(db.filter(isTodo)),true);
+      return;
+    }
     $('backBtn').onclick=goShelf;
     const isAll=book==='__ALL__', base=db.filter(x=>isAll||topBook(x.c)===book);
     const directSubs=[...new Set(base.map(x=>splitCat(x.c)[1]).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'ja'));
@@ -120,18 +129,21 @@ function cancelPress(el){clearTimeout(pressTimer);el.classList.remove('pressing'
 function renderWiki(text,curBook){if(!text)return'（本文なし）';return String(text).split(/(\[\[[^\[\]]+\]\])/).map(p=>{const m=p.match(/^\[\[([^\[\]]+)\]\]$/);if(!m)return esc(p);const w=m[1].trim();const hit=db.find(i=>i.t===w&&topBook(i.c)===topBook(curBook))||db.find(i=>i.t===w);return hit?`<button class="wlink" onclick="jumpView('${hit.id}')">${esc(w)}</button>`:`<button class="wlink miss" data-t="${esc(w)}" data-b="${esc(curBook)}" onclick="openNewWithTitle(this.dataset.t,this.dataset.b)">${esc(w)}？</button>`}).join('')}
 function renderBacklinks(entry){const re=new RegExp(`\\[\\[\\s*${String(entry.t).replace(/[.*+?^${}()|[\]\\]/g,'\\$&')}\\s*\\]\\]`);const refs=sortEntries(db.filter(x=>x.id!==entry.id&&re.test(String(x.b||''))));$('vBack').innerHTML=`<h3>被リンク (${refs.length})</h3>`+(refs.length?`<div class="bl-list">${refs.map(x=>`<button class="bl-chip" onclick="jumpView('${x.id}')">${esc(x.t)}<span class="sub">${esc(x.c||'未分類')}</span></button>`).join('')}</div>`:`<span class="sub">この項目を参照している記事はありません</span>`)}
 function syncHistBtn(){$('histB').style.display=hist.length?'inline-block':'none';$('histB').textContent=`← 履歴 (${hist.length})`}
-function openView(id,pushFrom){const x=db.find(i=>i.id===id);if(!x)return;if(!pushFrom&&mode!=='view')returnMode=mode;if(pushFrom)hist.push(pushFrom);curId=id;const b=x.c||'未分類';$('vTitle').textContent=x.t;$('vMeta').textContent=`辞書: ${b}${x.r?' / 読み: '+x.r:''}`;$('vBody').innerHTML=renderWiki(x.b,b);renderBacklinks(x);syncHistBtn();setMode('view');scrollTo(0,0)}
+function openView(id,pushFrom){const x=db.find(i=>i.id===id);if(!x)return;if(!pushFrom&&mode!=='view')returnMode=mode;if(pushFrom)hist.push(pushFrom);curId=id;const b=x.c||'未分類';$('vTitle').textContent=x.t;$('vMeta').textContent=`辞書: ${b}${x.r?' / 読み: '+x.r:''}${x.s?' / 出典: '+x.s:''}`;$('vBody').innerHTML=renderWiki(x.b,b);renderBacklinks(x);syncHistBtn();setMode('view');scrollTo(0,0)}
 function jumpView(id){if(id!==curId)openView(id,curId)}function goHist(){const prev=hist.pop();if(!prev)return;openView(prev,null)}function backFromView(){curId=null;hist=[];setMode(returnMode==='view'?'shelf':returnMode)}
 function showToast(msg){$('toastMsg').textContent=msg;$('toast').style.display='flex';clearTimeout(toastTimer);toastTimer=setTimeout(()=>{$('toast').style.display='none'},6000)}
 function removeEntry(id){const idx=db.findIndex(x=>x.id===id);if(idx<0)return;const [removed]=db.splice(idx,1);trash.unshift({...removed,deletedAt:Date.now()});saveTrash();hist=hist.filter(h=>h!==id);sync(true);if(mode==='menu')drawTrash();if(curId===id)backFromView();else draw();showToast(`「${removed.t}」を削除しました`)}
 function undoDelete(){const item=trash.shift();if(!item)return;const {deletedAt,...clean}=item;if(!db.some(x=>x.id===clean.id))db.push(clean);saveTrash();sync(true);$('toast').style.display='none';if(mode==='menu')drawTrash();draw()}
 function restoreTrash(id){const idx=trash.findIndex(x=>x.id===id);if(idx<0)return;const [item]=trash.splice(idx,1);const {deletedAt,...clean}=item;if(!db.some(x=>x.id===clean.id))db.push(clean);saveTrash();sync(true);drawTrash();draw()}
 function drawTrash(){$('trashCnt').textContent=trash.length;$('trashList').innerHTML=trash.length?trash.map(x=>`<div class="row" style="margin-bottom:6px"><span style="flex:1"><b>${esc(x.t)}</b><span class="sub">${esc(x.c||'未分類')}</span></span><button onclick="restoreTrash('${x.id}')">復元</button></div>`).join(''):'削除した項目はありません'}
-function openD(id){const x=id?db.find(i=>i.id===id):{id:'',t:'',r:'',c:book==='__ALL__'?'':book,b:''};$('fid').value=x.id;$('ft').value=x.t;$('fr').value=x.r;$('fc').value=x.c||'';$('fb').value=x.b||'';$('delB').style.display=id?'block':'none';$('dlg').style.display='flex'}
-function openNewWithTitle(title,cat){openD(null);$('ft').value=title;$('fc').value=cat||''}function closeD(){$('dlg').style.display='none'}function newId(){return Date.now().toString(36)+Math.random().toString(36).slice(2,5)}
-function save(){const t=$('ft').value.trim();if(!t)return alert('見出し語を入力');const id=$('fid').value||newId(),now=Date.now(),prev=db.find(x=>x.id===id);const item={id,t,r:$('fr').value.trim(),c:$('fc').value.trim()||'未分類',b:$('fb').value,n:prev?.n||now,u:now};const i=db.findIndex(x=>x.id===id);i>=0?db[i]=item:db.push(item);sync(true);closeD();if(curId)openView(curId);else draw()}
+function openD(id){const x=id?db.find(i=>i.id===id):{id:'',t:'',r:'',c:book==='__ALL__'||book==='__TODO__'?'':book,s:'',b:''};$('fid').value=x.id;$('ft').value=x.t;$('fr').value=x.r;$('fc').value=x.c||'';$('fb').value=x.b||'';$('fs').value=x.s||'';$('delB').style.display=id?'block':'none';$('dlg').style.display='flex';draft=formState()}
+let draft='';
+function formState(){return JSON.stringify(['ft','fr','fc','fs','fb'].map(i=>$(i).value))}
+function tryCloseD(){if(formState()===draft||confirm('書きかけの内容を破棄しますか？'))closeD()}
+function openNewWithTitle(title,cat){openD(null);$('ft').value=title;$('fc').value=cat||'';draft=formState()}function closeD(){$('dlg').style.display='none'}function newId(){return Date.now().toString(36)+Math.random().toString(36).slice(2,5)}
+function save(){const t=$('ft').value.trim();if(!t)return alert('見出し語を入力');const id=$('fid').value||newId(),now=Date.now(),prev=db.find(x=>x.id===id);const item={id,t,r:$('fr').value.trim(),c:$('fc').value.trim()||'未分類',s:$('fs').value.trim(),b:$('fb').value,n:prev?.n||now,u:now};const i=db.findIndex(x=>x.id===id);i>=0?db[i]=item:db.push(item);sync(true);closeD();if(curId)openView(curId);else draw()}
 function delFromDlg(){const id=$('fid').value;if(!id)return;const item=db.find(x=>x.id===id);if(!item||!confirm(`「${item.t}」を削除しますか？`))return;closeD();removeEntry(id)}
 function exp(){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(db,null,2)],{type:'application/json'}));a.download=`mypedia_${ymd()}.json`;a.click();meta.exportedAt=new Date().toISOString();saveMeta();drawMeta()}
-function imp(el){const f=el.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{try{const d=JSON.parse(r.result);if(!Array.isArray(d))throw 0;const map=new Map(db.map(x=>[x.id,x]));let add=0,upd=0;for(const raw of d){if(!raw||!raw.t)continue;const old=map.get(raw.id);const item={id:/^[\w-]+$/.test(raw.id||'')?String(raw.id):newId(),t:String(raw.t),r:String(raw.r||''),c:String(raw.c||'未分類'),b:String(raw.b||''),n:raw.n||old?.n||Date.now(),u:raw.u||Date.now()};if(old)upd++;else add++;map.set(item.id,item)}db=[...map.values()];hist=hist.filter(h=>map.has(h));sync(true);if(curId&&map.has(curId))openView(curId);else draw();alert(`マージ完了（追加 ${add}件 / 更新 ${upd}件）`)}catch{alert('形式エラー')}};r.readAsText(f);el.value=''}
+function imp(el){const f=el.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{try{const d=JSON.parse(r.result);if(!Array.isArray(d))throw 0;const map=new Map(db.map(x=>[x.id,x]));let add=0,upd=0;for(const raw of d){if(!raw||!raw.t)continue;const old=map.get(raw.id);if(old&&(old.u||0)>(raw.u||0))continue;const item={id:/^[\w-]+$/.test(raw.id||'')?String(raw.id):newId(),t:String(raw.t),r:String(raw.r||''),c:String(raw.c||'未分類'),s:String(raw.s||''),b:String(raw.b||''),n:raw.n||old?.n||Date.now(),u:raw.u||Date.now()};if(old)upd++;else add++;map.set(item.id,item)}db=[...map.values()];hist=hist.filter(h=>map.has(h));sync(true);if(curId&&map.has(curId))openView(curId);else draw();alert(`マージ完了（追加 ${add}件 / 更新 ${upd}件）`)}catch{alert('形式エラー')}};r.readAsText(f);el.value=''}
 setMode('shelf');
 </script></body></html>
